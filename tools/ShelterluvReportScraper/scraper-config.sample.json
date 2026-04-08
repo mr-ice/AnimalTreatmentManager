@@ -1,0 +1,60 @@
+{
+  "browser": "chrome",
+  "headless": false,
+  "downloadDirectory": "./downloads",
+  "implicitWaitSeconds": 20,
+  "actionDelayMs": 500,
+  "windowWidth": 1400,
+  "windowHeight": 900,
+  "actions": [
+    {
+      "type": "goto",
+      "url": "https://example.com/login"
+    },
+    {
+      "type": "fill",
+      "selector": "#username",
+      "envKey": "SHELTERLUV_USERNAME"
+    },
+    {
+      "type": "fill",
+      "selector": "#password",
+      "envKey": "SHELTERLUV_PASSWORD"
+    },
+    {
+      "type": "click",
+      "selector": "button[type='submit']"
+    },
+    {
+      "type": "waitVisible",
+      "selector": ".dashboard-root",
+      "seconds": 30
+    },
+    {
+      "type": "goto",
+      "url": "https://example.com/reports/treatments"
+    },
+    {
+      "type": "fill",
+      "selector": "input[name='dateFrom']",
+      "value": "{dateFrom}"
+    },
+    {
+      "type": "fill",
+      "selector": "input[name='dateTo']",
+      "value": "{dateTo}"
+    },
+    {
+      "type": "clearDownloadsMarker"
+    },
+    {
+      "type": "click",
+      "selector": "button.export-excel"
+    },
+    {
+      "type": "waitDownload",
+      "seconds": 180,
+      "fileGlob": "*.xlsx"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+<Window x:Class="AnimalTreatmentManager.PreferencesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Preferences" MinWidth="560" MinHeight="480" Height="580" Width="640"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize">
+    <Grid Margin="15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" Text="Hosted PostgreSQL. Set here or via POSTGRES_CONNECTION_STRING / DATABASE_URL (e.g. in .env). When a connection resolves, the app loads from Postgres; otherwise it uses the Excel source below." Margin="0,0,0,5" TextWrapping="Wrap"/>
+        <TextBox x:Name="PostgresConnectionStringBox" Grid.Row="1" Margin="0,0,0,10"
+                 TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" MinHeight="56"
+                 ToolTip="postgresql://user:pass@host:5432/db or Npgsql key=value connection string. Leave empty to use environment variables only."/>
+        <TextBlock Grid.Row="2" Text="Excel/zip data source (when PostgreSQL is not used, or as fallback if Postgres fails at startup):" Margin="0,0,0,5" TextWrapping="Wrap"/>
+        <Grid Grid.Row="3" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="DataSourcePathBox" Grid.Column="0" Margin="0,0,8,0"
+                     TextWrapping="Wrap" AcceptsReturn="False" VerticalScrollBarVisibility="Auto" MinHeight="48"/>
+            <Button Grid.Column="1" Content="Browse…" MinWidth="88" VerticalAlignment="Top" Padding="10,6" Click="BrowseDataSource_Click"/>
+        </Grid>
+        <TextBlock Grid.Row="4" Text="Shelterluv URL prefix (API import / Open in Shelterluv), e.g. TXHH-A — shown as TXHH-A-8713 with API ID 8713. Leave empty to use numeric Internal-ID." Margin="0,0,0,5" TextWrapping="Wrap"/>
+        <TextBox x:Name="ShelterluvUrlPrefixBox" Grid.Row="5" Margin="0,0,0,10"
+                 TextWrapping="NoWrap" VerticalContentAlignment="Center" MinHeight="28"/>
+        <TextBlock Grid.Row="6" Text="Log level (saved for next run):" Margin="0,0,0,5"/>
+        <ComboBox x:Name="LogLevelCombo" Grid.Row="7" Margin="0,0,0,10" SelectedValuePath="Content">
+            <ComboBoxItem Content="Off"/>
+            <ComboBoxItem Content="Error"/>
+            <ComboBoxItem Content="Warn"/>
+            <ComboBoxItem Content="Info"/>
+            <ComboBoxItem Content="Debug"/>
+        </ComboBox>
+        <TextBlock Grid.Row="8" Text="Log file path (empty = default in AppData):" Margin="0,0,0,5"/>
+        <TextBox x:Name="LogFilePathBox" Grid.Row="9" Margin="0,0,0,10"
+                 TextWrapping="Wrap" AcceptsReturn="False" VerticalScrollBarVisibility="Auto" MinHeight="44"/>
+        <Grid Grid.Row="11" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Button x:Name="EditTreatmentConditionsButton" Grid.Column="0" Content="Edit treatment conditions..." HorizontalAlignment="Left" Padding="12,6" Click="EditTreatmentConditionsButton_Click"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button x:Name="SaveButton" Content="Save" Width="80" Height="28" Margin="0,0,8,0" IsDefault="True" Click="SaveButton_Click"/>
+                <Button Content="Cancel" Width="80" Height="28" IsCancel="True" Click="CancelButton_Click"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

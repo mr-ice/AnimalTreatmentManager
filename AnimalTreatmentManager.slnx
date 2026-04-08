@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AnimalTreatmentManager.Core/AnimalTreatmentManager.Core.csproj" />
+    <Project Path="src/AnimalTreatmentManager.Storage/AnimalTreatmentManager.Storage.csproj" />
+    <Project Path="src/AnimalTreatmentManager.DataLoader/AnimalTreatmentManager.DataLoader.csproj" />
+    <Project Path="src/AnimalTreatmentManager/AnimalTreatmentManager.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AnimalTreatmentManager.Tests/AnimalTreatmentManager.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/ShelterluvReportScraper/ShelterluvReportScraper.csproj" />
+  </Folder>
+</Solution>

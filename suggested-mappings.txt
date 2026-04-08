@@ -1,0 +1,21 @@
+Ampicillin	Ignore
+Capstar	Flea/Tick
+Methylprednisolone	Ignore
+Dextrose	Ignore
+Propylene glycol	Ignore
+Feline PP-2	Heartworm
+Folic acid	Ignore
+Joint supplement	Ignore
+Polyethylene glycol	Ignore
+Mometamax	Ignore
+Neomycin sulfate	Ignore
+Corn syrup	Ignore
+Ofloxacin	Ignore
+Ondansetron	Ignore
+Optimmune	Ignore
+Phenobarbital	Ignore
+Remove sutures	Ignore
+Simparica Trio	Flea/Tick	Heartworm
+Sucralfate	Ignore
+Oxytetracycline HCl	Ignore
+Toltrazuril Ignore

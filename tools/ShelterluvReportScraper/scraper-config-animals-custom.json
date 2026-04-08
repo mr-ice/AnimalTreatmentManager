@@ -1,0 +1,71 @@
+{
+  "browser": "chrome",
+  "headless": false,
+  "downloadDirectory": "./downloads",
+  "implicitWaitSeconds": 25,
+  "actionDelayMs": 500,
+  "windowWidth": 1400,
+  "windowHeight": 900,
+  "timeZoneOffset": "-06:00",
+  "actions": [
+    {
+      "type": "goto",
+      "url": "https://new.shelterluv.com/login"
+    },
+    {
+      "type": "fill",
+      "selector": "#username",
+      "envKey": "SHELTERLUV_USERNAME"
+    },
+    {
+      "type": "fill",
+      "selector": "#password",
+      "envKey": "SHELTERLUV_PASSWORD"
+    },
+    {
+      "type": "click",
+      "selector": "button[type='submit']"
+    },
+    {
+      "type": "waitUrl",
+      "urlNotContains": "/login",
+      "seconds": 45
+    },
+    {
+      "type": "goto",
+      "url": "https://new.shelterluv.com/reports?tab=custom_reports&savedReportId=15064"
+    },
+    {
+      "type": "pause",
+      "seconds": 6
+    },
+    {
+      "type": "waitVisible",
+      "selector": "input[data-cy='startDate']",
+      "seconds": 60
+    },
+    {
+      "type": "click",
+      "selector": "//button[contains(translate(normalize-space(.), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'run report')]",
+      "opensNewWindow": true,
+      "seconds": 60
+    },
+    {
+      "type": "pause",
+      "seconds": 6
+    },
+    {
+      "type": "clearDownloadsMarker"
+    },
+    {
+      "type": "click",
+      "selector": "//a[contains(translate(normalize-space(.), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'excel')] | //button[contains(translate(normalize-space(.), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'excel')]"
+    },
+    {
+      "type": "waitDownload",
+      "seconds": 180,
+      "fileGlob": "*.xlsx",
+      "renameTo": "animals-custom-{dateFrom} to {dateTo}.xlsx"
+    }
+  ]
+}

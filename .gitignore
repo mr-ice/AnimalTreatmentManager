@@ -1,0 +1,15 @@
+# Local secrets — never commit
+.env
+.env.local
+*.user
+
+# Build outputs
+**/bin/
+**/obj/
+**/publish/
+
+# Scraper debug dumps (may contain shelter data)
+**/scraper-debug/
+
+# Scraper download output (may contain shelter data)
+tools/ShelterluvReportScraper/downloads/

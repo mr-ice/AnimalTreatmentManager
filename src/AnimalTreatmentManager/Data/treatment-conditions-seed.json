@@ -1,0 +1,226 @@
+{
+  "TreatmentToConditions": {
+    "Pyrantel": ["Heartworm"],
+    "Advantage": [
+      "Flea/Tick"
+    ],
+    "Advantage Multi": [
+      "Flea/Tick",
+      "Heartworm"
+    ],
+    "Amoxicillin": [
+      "Ignore"
+    ],
+    "Attapulgite": [
+      "Ignore"
+    ],
+    "Azithromycin": [
+      "Ignore"
+    ],
+    "Bacitracin": [
+      "Ignore"
+    ],
+    "Bath": [
+      "Ignore"
+    ],
+    "Buprenorphine": [
+      "Ignore"
+    ],
+    "Carprofen": [
+      "Ignore"
+    ],
+    "Cefovecin": [
+      "Ignore"
+    ],
+    "Cephalexin": [
+      "Ignore"
+    ],
+    "Clindamycin": [
+      "Ignore"
+    ],
+    "Doxycycline": [
+      "Ignore"
+    ],
+    "Enrofloxacin": [
+      "Ignore"
+    ],
+    "Erythromycin": [
+      "Ignore"
+    ],
+    "Famciclovir": [
+      "Ignore"
+    ],
+    "Fenbendazole": [
+      "Heartworm"
+    ],
+    "Fipronil": [
+      "Flea/Tick"
+    ],
+    "Flea*tick": [
+      "Flea/Tick"
+    ],
+    "Flea Prevention": [
+      "Flea/Tick"
+    ],
+    "Fluoxetine": [
+      "Ignore"
+    ],
+    "Gabapentin": [
+      "Ignore"
+    ],
+    "Heartworm Prevention": [
+      "Heartworm"
+    ],
+    "Imidacloprid": [
+      "Flea/Tick"
+    ],
+    "Itraconazole": [
+      "Ignore"
+    ],
+    "Ivermectin": [
+      "Ignore"
+    ],
+    "Kaolin": [
+      "Ignore"
+    ],
+    "Maropitant": [
+      "Ignore"
+    ],
+    "Milbemycin": [
+      "Heartworm"
+    ],
+    "Meloxicam": [
+      "Ignore"
+    ],
+    "Meloxidyl": [
+      "Ignore"
+    ],
+    "Metronidazole": [
+      "Ignore"
+    ],
+    "Monitor": [
+      "Ignore"
+    ],
+    "Miconazole nitrate": [
+      "Ignore"
+    ],
+    "Microchip": [
+      "Ignore"
+    ],
+    "Nitenpyram": [
+      "Flea/Tick"
+    ],
+    "Nystatin": [
+      "Ignore"
+    ],
+    "Ponazuril": [
+      "Ignore"
+    ],
+    "Praziquantel": [
+      "Ignore"
+    ],
+    "Prednisone": [
+      "Ignore"
+    ],
+    "Probiotics": [
+      "Ignore"
+    ],
+    "Robenacoxib": [
+      "Ignore"
+    ],
+    "Selamectin": [
+      "Flea/Tick",
+      "Heartworm"
+    ],
+    "SQ Fluid": [
+      "Ignore"
+    ],
+    "Sulfadimethoxine": [
+      "Ignore"
+    ],
+    "temperature": [
+      "Ignore"
+    ],
+    "Terbinafine": [
+      "Ignore"
+    ],
+    "Trazodone": [
+      "Ignore"
+    ],
+    "Vitamin": [
+      "Ignore"
+    ],
+    "Ampicillin": [
+      "Ignore"
+    ],
+    "Capstar": [
+      "Flea/Tick"
+    ],
+    "Methylprednisolone": [
+      "Ignore"
+    ],
+    "Dextrose": [
+      "Ignore"
+    ],
+    "Propylene glycol": [
+      "Ignore"
+    ],
+    "Feline PP-2": [
+      "Heartworm"
+    ],
+    "Folic acid": [
+      "Ignore"
+    ],
+    "Joint supplement": [
+      "Ignore"
+    ],
+    "Polyethylene glycol": [
+      "Ignore"
+    ],
+    "Mometamax": [
+      "Ignore"
+    ],
+    "Neomycin sulfate": [
+      "Ignore"
+    ],
+    "Corn syrup": [
+      "Ignore"
+    ],
+    "Ofloxacin": [
+      "Ignore"
+    ],
+    "Ondansetron": [
+      "Ignore"
+    ],
+    "Optimmune": [
+      "Ignore"
+    ],
+    "Phenobarbital": [
+      "Ignore"
+    ],
+    "Remove sutures": [
+      "Ignore"
+    ],
+    "Simparica Trio": [
+      "Flea/Tick",
+      "Heartworm"
+    ],
+    "Sucralfate": [
+      "Ignore"
+    ],
+    "Toltrazuril": [
+      "Ignore"
+    ],
+    "Oxytetracycline HCl": [
+      "Ignore"
+    ]
+  },
+  "ConditionWeeksUntilNext": {
+    "Flea/Tick": 12,
+    "Heartworm": 4,
+    "Rabies": 52,
+    "Bordetella": 26,
+    "DAPP": 52,
+    "FVRCP": 52
+  }
+}

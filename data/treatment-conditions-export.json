@@ -1,0 +1,104 @@
+{
+  "TreatmentToConditions": {
+    "Advantage": [
+      "Flea/Tick"
+    ],
+    "Advantage Multi": [
+      "Flea/Tick",
+      "Heartworm"
+    ],
+    "bordatella": [
+      "Bordetella"
+    ],
+    "bordetella": [
+      "Bordetella"
+    ],
+    "Capstar": [
+      "Flea/Tick"
+    ],
+    "castrat": [
+      "Altered"
+    ],
+    "DAPP": [
+      "DAPP"
+    ],
+    "DHPP": [
+      "DAPP"
+    ],
+    "Fel-O-Guard Plus 3\u002BLv-K": [
+      "FVRCP"
+    ],
+    "Feline PP-2": [
+      "Heartworm"
+    ],
+    "Fenbendazole": [
+      "Heartworm"
+    ],
+    "Fipronil": [
+      "Flea/Tick"
+    ],
+    "Flea Prevention": [
+      "Flea/Tick"
+    ],
+    "Flea*tick": [
+      "Flea/Tick"
+    ],
+    "FVRCP": [
+      "FVRCP"
+    ],
+    "Heartworm Prevention": [
+      "Heartworm"
+    ],
+    "Imidacloprid": [
+      "Flea/Tick"
+    ],
+    "Ivermectin": [
+      "Heartworm"
+    ],
+    "Merial": [
+      "Flea/Tick",
+      "Heartworm"
+    ],
+    "Milbemycin": [
+      "Heartworm"
+    ],
+    "neuter": [
+      "Altered"
+    ],
+    "Nitenpyram": [
+      "Flea/Tick"
+    ],
+    "ovariohysterectomy": [
+      "Altered"
+    ],
+    "Pyrantel": [
+      "Heartworm"
+    ],
+    "Rabies": [
+      "Rabies"
+    ],
+    "Rabvac": [
+      "Rabies"
+    ],
+    "Selamectin": [
+      "Flea/Tick",
+      "Heartworm"
+    ],
+    "Simparica Trio": [
+      "Flea/Tick",
+      "Heartworm"
+    ],
+    "spay": [
+      "Altered"
+    ]
+  },
+  "ConditionWeeksUntilNext": {
+    "Flea/Tick": 4,
+    "Heartworm": 4,
+    "Rabies": 52,
+    "Bordetella": 26,
+    "DAPP": 52,
+    "FVRCP": 52,
+    "Altered": 520
+  }
+}

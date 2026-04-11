@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         ShelterluvUpdateButton.IsEnabled = enabled;
         RestoreButton.IsEnabled = enabled;
         LoadFromExcelMenuItem.IsEnabled = enabled;
+        EditTreatmentConditionsMenuItem.IsEnabled = enabled;
     }
 
     private async Task RefreshAllAsync()
@@ -84,7 +85,7 @@ public partial class MainWindow : Window
             {
                 ConnectionStatusTitle.Text = "Not configured";
                 ConnectionStatusDetail.Text = string.Join("\n", envLines) +
-                    "\n\nSet PostgresConnectionString in the main app Preferences and Save, or set SUPABASE_DIRECT_URL / POSTGRES_CONNECTION_STRING / SUPABASE_CONNECTION_STRING / DATABASE_URL in .env.";
+                    "\n\nUse File → Preferences to save a connection string, or set SUPABASE_DIRECT_URL / POSTGRES_CONNECTION_STRING / SUPABASE_CONNECTION_STRING / DATABASE_URL in .env.";
                 LastPullText.Text = "Connect to PostgreSQL to see Shelterluv sync status.";
                 BackupsList.ItemsSource = Array.Empty<BackupDisplayItem>();
                 return;
@@ -331,6 +332,31 @@ public partial class MainWindow : Window
             ShelterluvUpdateButton.IsEnabled = _databaseReady;
             RestoreButton.IsEnabled = _databaseReady;
         }
+    }
+
+    private void EditTreatmentConditions_Click(object sender, RoutedEventArgs e)
+    {
+        EnsureDatabaseReadyOrNotify();
+        if (!_databaseReady) return;
+
+        try
+        {
+            using var store = DataLoaderConnection.OpenPostgres();
+            var editor = new TreatmentConditionsEditorWindow(store) { Owner = this };
+            editor.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, Title, MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async void Preferences_Click(object sender, RoutedEventArgs e)
+    {
+        var prefs = DataLoaderPreferencesStorage.Load();
+        var win = new DataLoaderPreferencesWindow(prefs) { Owner = this };
+        if (win.ShowDialog() == true)
+            await RefreshAllAsync();
     }
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();

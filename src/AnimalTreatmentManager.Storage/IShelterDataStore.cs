@@ -30,6 +30,28 @@ public interface IShelterDataStore : IDisposable
 
     void SetAppMetadata(string key, string value);
 
+    /// <summary>Returns all treatment→conditions mappings from the <c>treatment_conditions</c> table.</summary>
+    Dictionary<string, List<string>> LoadTreatmentConditions();
+
+    /// <summary>Returns all condition→weeks mappings from the <c>condition_schedule</c> table.</summary>
+    Dictionary<string, int> LoadConditionScheduleWeeks();
+
+    /// <summary>
+    /// Replaces the full <c>treatment_conditions</c> table with the supplied map (transactional delete + re-insert).
+    /// </summary>
+    void SaveTreatmentConditions(Dictionary<string, List<string>> conditions);
+
+    /// <summary>
+    /// Replaces the full <c>condition_schedule</c> table with the supplied map (transactional delete + re-insert).
+    /// </summary>
+    void SaveConditionScheduleWeeks(Dictionary<string, int> weeks);
+
+    /// <summary>
+    /// Seeds <c>treatment_conditions</c> and <c>condition_schedule</c> from the supplied defaults
+    /// if both tables are currently empty.  No-op if either table already has rows.
+    /// </summary>
+    void SeedTreatmentConditionsIfEmpty(Dictionary<string, List<string>> conditions, Dictionary<string, int> weeks);
+
     /// <summary>Serializes all animal and report tables plus metadata to a single JSON file.</summary>
     void ExportBackup(string filePath, string? kind = null);
 

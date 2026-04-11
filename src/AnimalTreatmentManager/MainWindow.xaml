@@ -15,7 +15,6 @@
         </Grid.RowDefinitions>
         <Menu Grid.Row="0" VerticalAlignment="Top">
             <MenuItem Header="File">
-                <MenuItem Header="Load..." Click="Load_Click"/>
                 <MenuItem Header="Update data from Shelterluv…" Click="UpdateData_Click"/>
                 <MenuItem x:Name="ClearFilterMenuItem" Header="Clear filter" Click="ClearFilterMenu_Click" IsEnabled="False"/>
                 <Separator/>

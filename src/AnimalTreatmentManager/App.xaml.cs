@@ -1,7 +1,6 @@
 using System.Windows;
 using AnimalTreatmentManager.Models;
 using AnimalTreatmentManager.Services;
-using AnimalTreatmentManager.Storage;
 
 namespace AnimalTreatmentManager;
 
@@ -15,7 +14,9 @@ public partial class App : System.Windows.Application
 
     protected override void OnStartup(System.Windows.StartupEventArgs e)
     {
-        DotEnvLoader.LoadDefault();
+        // Do NOT call DotEnvLoader here. AnimalTreatmentManager reads connection settings
+        // from saved Preferences only. SUPABASE_API_KEY / SUPABASE_PASSWORD are exclusive
+        // to AnimalTreatmentManager.DataLoader, which loads .env on its own startup.
         var args = e?.Args ?? Environment.GetCommandLineArgs();
         var prefs = PreferencesStorage.Load();
 

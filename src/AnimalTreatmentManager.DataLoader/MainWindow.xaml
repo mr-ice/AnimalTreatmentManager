@@ -9,7 +9,12 @@
             <MenuItem Header="_File">
                 <MenuItem x:Name="LoadFromExcelMenuItem" Header="_Load from Excel (folder)…" Click="LoadFromExcel_Click"/>
                 <Separator/>
+                <MenuItem Header="_Preferences…" Click="Preferences_Click"/>
+                <Separator/>
                 <MenuItem Header="E_xit" Click="Exit_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Data">
+                <MenuItem x:Name="EditTreatmentConditionsMenuItem" Header="Edit _treatment conditions…" Click="EditTreatmentConditions_Click"/>
             </MenuItem>
         </Menu>
         <Grid Margin="12" DockPanel.Dock="Bottom">

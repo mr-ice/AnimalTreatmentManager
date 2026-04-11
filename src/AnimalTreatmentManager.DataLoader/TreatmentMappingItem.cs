@@ -3,10 +3,10 @@ using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
 
-namespace AnimalTreatmentManager.Models;
+namespace AnimalTreatmentManager.DataLoader;
 
-/// <summary>One row in the treatment-to-conditions editor.</summary>
-public sealed class TreatmentMappingItem : INotifyPropertyChanged
+/// <summary>One row in the treatment-to-conditions editor grid.</summary>
+internal sealed class TreatmentMappingItem : INotifyPropertyChanged
 {
     private string _treatmentName = "";
     private bool _fleaTick;

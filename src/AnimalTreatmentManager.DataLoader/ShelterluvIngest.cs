@@ -18,6 +18,15 @@ internal static class ShelterluvIngest
             if (e.Key is string k)
                 d[k] = e.Value?.ToString() ?? "";
         }
+
+        // Fill in Shelterluv credentials from saved preferences when absent from the process environment
+        // (.env always takes priority — it is loaded with overrideExisting:true on each refresh).
+        var prefs = DataLoaderPreferencesStorage.Load();
+        if (!d.ContainsKey("SHELTERLUV_USERNAME") && !string.IsNullOrEmpty(prefs.ShelterluvUsername))
+            d["SHELTERLUV_USERNAME"] = prefs.ShelterluvUsername;
+        if (!d.ContainsKey("SHELTERLUV_PASSWORD") && !string.IsNullOrEmpty(prefs.ShelterluvPassword))
+            d["SHELTERLUV_PASSWORD"] = prefs.ShelterluvPassword;
+
         return d;
     }
 

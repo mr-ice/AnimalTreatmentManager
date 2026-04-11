@@ -30,7 +30,7 @@ This will:
 
 The installer appears next to the script as:
 
-`AnimalTreatmentManager-Setup-1.1.0.exe` (version matches `#define MyAppVersion` in the `.iss` file).
+`AnimalTreatmentManager-Setup-1.2.0.exe` (version matches `#define MyAppVersion` in the `.iss` file).
 
 ### Option B — Manual steps
 

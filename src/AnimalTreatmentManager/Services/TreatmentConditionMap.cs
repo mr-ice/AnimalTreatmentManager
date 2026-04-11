@@ -1,7 +1,6 @@
 using System.IO;
 using System.Text.Json;
 using AnimalTreatmentManager.Core;
-using AnimalTreatmentManager.Models;
 
 namespace AnimalTreatmentManager.Services;
 
@@ -21,6 +20,10 @@ public static class TreatmentConditionMap
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true
     };
+
+    // Session caches — populated on first call; saves update in-place so Supabase is not re-fetched mid-session.
+    private static Dictionary<string, List<string>>? _sessionMappings;
+    private static Dictionary<string, int>? _sessionScheduleWeeks;
 
     /// <summary>Serializes a config for export (same shape as AppData <c>treatment-conditions.json</c>).</summary>
     public static string SerializeConfigForExport(TreatmentConditionConfig config) =>
@@ -63,15 +66,48 @@ public static class TreatmentConditionMap
         return m;
     }
 
-    /// <summary>Loads user config from AppData (creates from seed if missing) and merges with built-in defaults.</summary>
+    /// <summary>
+    /// Loads treatment→conditions mappings. Tries Supabase first (read-only, publishable key);
+    /// falls back to the local AppData file (or seed JSON) if offline. Result is cached for the session.
+    /// </summary>
     public static Dictionary<string, List<string>> LoadMappings()
     {
+        if (_sessionMappings != null)
+            return _sessionMappings;
+
+        _sessionMappings = LoadMappingsCore();
+        return _sessionMappings;
+    }
+
+    private static Dictionary<string, List<string>> LoadMappingsCore()
+    {
         var defaults = GetDefaultMappings();
+
+        // Try Supabase first (read-only publishable key).
+        var supabase = SupabaseDataService.TryLoadTreatmentConditions();
+        if (supabase != null)
+        {
+            var result = new Dictionary<string, List<string>>(defaults, StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in supabase)
+            {
+                var key = (kv.Key ?? "").Trim();
+                if (string.IsNullOrEmpty(key)) continue;
+                var list = (kv.Value ?? new List<string>())
+                    .Where(c => !string.IsNullOrWhiteSpace(c))
+                    .Select(c => NormalizeConditionName(c.Trim()))
+                    .Where(c => !string.IsNullOrWhiteSpace(c))
+                    .ToList();
+                result[key] = list;
+            }
+            return result;
+        }
+
+        // Fall back to local AppData file (or seed JSON).
         var config = LoadConfig();
         if (config?.TreatmentToConditions == null || config.TreatmentToConditions.Count == 0)
             return new Dictionary<string, List<string>>(defaults, StringComparer.OrdinalIgnoreCase);
 
-        var result = new Dictionary<string, List<string>>(defaults, StringComparer.OrdinalIgnoreCase);
+        var fallback = new Dictionary<string, List<string>>(defaults, StringComparer.OrdinalIgnoreCase);
         foreach (var kv in config.TreatmentToConditions)
         {
             var key = (kv.Key ?? "").Trim();
@@ -81,10 +117,9 @@ public static class TreatmentConditionMap
                 .Select(c => NormalizeConditionName(c!.Trim()))
                 .Where(c => !string.IsNullOrWhiteSpace(c))
                 .ToList() ?? new List<string>();
-            // Keep explicit empty entries (e.g. imported placeholders) and allow them to override defaults.
-            result[key] = list;
+            fallback[key] = list;
         }
-        return result;
+        return fallback;
     }
 
 
@@ -193,21 +228,49 @@ public static class TreatmentConditionMap
         catch { return null; }
     }
 
-    /// <summary>Loads weeks until next treatment per condition. Merges with defaults.</summary>
+    /// <summary>
+    /// Loads condition→weeks mappings. Tries Supabase first (read-only, publishable key);
+    /// falls back to the local AppData file (or defaults) if offline. Result is cached for the session.
+    /// </summary>
     public static Dictionary<string, int> LoadScheduleWeeks()
     {
+        if (_sessionScheduleWeeks != null)
+            return _sessionScheduleWeeks;
+
+        _sessionScheduleWeeks = LoadScheduleWeeksCore();
+        return _sessionScheduleWeeks;
+    }
+
+    private static Dictionary<string, int> LoadScheduleWeeksCore()
+    {
         var defaults = GetDefaultWeeksUntilNext();
+
+        // Try Supabase first.
+        var supabase = SupabaseDataService.TryLoadConditionScheduleWeeks();
+        if (supabase != null)
+        {
+            var result = new Dictionary<string, int>(defaults, StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in supabase)
+            {
+                var key = NormalizeConditionName((kv.Key ?? "").Trim());
+                if (string.IsNullOrEmpty(key) || kv.Value < 1) continue;
+                result[key] = kv.Value;
+            }
+            return result;
+        }
+
+        // Fall back to local AppData file.
         var config = LoadConfig();
         if (config?.ConditionWeeksUntilNext == null || config.ConditionWeeksUntilNext.Count == 0)
             return new Dictionary<string, int>(defaults, StringComparer.OrdinalIgnoreCase);
-        var result = new Dictionary<string, int>(defaults, StringComparer.OrdinalIgnoreCase);
+        var fallback = new Dictionary<string, int>(defaults, StringComparer.OrdinalIgnoreCase);
         foreach (var kv in config.ConditionWeeksUntilNext)
         {
             var key = NormalizeConditionName((kv.Key ?? "").Trim());
             if (string.IsNullOrEmpty(key) || kv.Value < 1) continue;
-            result[key] = kv.Value;
+            fallback[key] = kv.Value;
         }
-        return result;
+        return fallback;
     }
 
     /// <summary>Saves weeks until next treatment per condition. Preserves treatment-to-conditions mapping.</summary>
@@ -223,9 +286,10 @@ public static class TreatmentConditionMap
         var path = GetConfigPath();
         var json = JsonSerializer.Serialize(config, JsonOptions);
         File.WriteAllText(path, json);
+        _sessionScheduleWeeks = new Dictionary<string, int>(weeks, StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>SaveMappings now preserves ConditionWeeksUntilNext when saving.</summary>
+    /// <summary>SaveMappings preserves ConditionWeeksUntilNext when saving and updates the session cache.</summary>
     public static void SaveMappings(Dictionary<string, List<string>> mappings)
     {
         var config = LoadConfig() ?? new TreatmentConditionConfig();
@@ -238,6 +302,7 @@ public static class TreatmentConditionMap
         var path = GetConfigPath();
         var json = JsonSerializer.Serialize(config, JsonOptions);
         File.WriteAllText(path, json);
+        _sessionMappings = new Dictionary<string, List<string>>(mappings, StringComparer.OrdinalIgnoreCase);
     }
 
     private static string NormalizeConditionName(string value)

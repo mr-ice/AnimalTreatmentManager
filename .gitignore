@@ -13,3 +13,5 @@
 
 # Scraper download output (may contain shelter data)
 tools/ShelterluvReportScraper/downloads/
+.aidesigner/*
+!.aidesigner/.gitkeep

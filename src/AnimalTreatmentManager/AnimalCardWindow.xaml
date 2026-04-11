@@ -33,7 +33,8 @@
             </ScrollViewer>
         </Border>
         <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button x:Name="OpenShelterluvButton" Content="Open in Shelterluv…" Height="28" Padding="12,0" Margin="0,0,8,0" Click="OpenShelterluv_Click"/>
+            <Button x:Name="OpenShelterluvButton" Content="Open in Shelterluv…" Height="28" Padding="12,0" Margin="0,0,8,0" Click="OpenShelterluv_Click"
+                    ToolTipService.ShowOnDisabled="True"/>
             <Button Content="Close" Width="80" Height="28" IsCancel="True" Click="Close_Click"/>
         </StackPanel>
     </Grid>

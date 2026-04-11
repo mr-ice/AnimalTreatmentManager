@@ -12,6 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\AnimalTreatmentManager.Core\AnimalTreatmentManager.Core.csproj" />
     <ProjectReference Include="..\AnimalTreatmentManager.Storage\AnimalTreatmentManager.Storage.csproj" />
     <ProjectReference Include="..\..\tools\ShelterluvReportScraper\ShelterluvReportScraper.csproj" />
   </ItemGroup>
@@ -21,6 +22,7 @@
     <Content Include="..\..\tools\ShelterluvReportScraper\scraper-config-procedures.json" Link="scraper-config-procedures.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\tools\ShelterluvReportScraper\scraper-config-treatments.json" Link="scraper-config-treatments.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\tools\ShelterluvReportScraper\scraper-config-vaccines.json" Link="scraper-config-vaccines.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\AnimalTreatmentManager\Data\treatment-conditions-seed.json" Link="Data\treatment-conditions-seed.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

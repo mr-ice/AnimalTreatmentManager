@@ -2,14 +2,12 @@ using System.Data;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
-using Microsoft.Win32;
 using AnimalTreatmentManager.Models;
 using AnimalTreatmentManager.Services;
 using AnimalTreatmentManager.Storage;
@@ -19,8 +17,6 @@ namespace AnimalTreatmentManager;
 public partial class MainWindow : Window
 {
     private Preferences _prefs = null!;
-    private string _currentSourcePath = string.Empty;
-    private IReadOnlyList<string> _loadedAnimalPopulationPaths = Array.Empty<string>();
     private DataTable? _dataTable;
     private DataView? _dataView;
     private DataTable? _treatmentsTable;
@@ -45,113 +41,74 @@ public partial class MainWindow : Window
         InitializeComponent();
     }
 
-    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         _prefs = PreferencesStorage.Load();
         RefreshLogTab();
-        var pgCs = PostgresConnectionResolver.Resolve(_prefs.PostgresConnectionString);
-        if (!string.IsNullOrEmpty(pgCs))
-        {
-            try
-            {
-                FileLogger.LogInfo("Loading from PostgreSQL (hosted).");
-                using var pg = new ShelterPostgresStore(pgCs);
-                _currentSourcePath = "PostgreSQL";
-                _loadedAnimalPopulationPaths = Array.Empty<string>();
-                LoadFromStore(pg);
-                return;
-            }
-            catch (Exception ex)
-            {
-                FileLogger.LogError($"PostgreSQL load failed: {ex}");
-                MessageBox.Show(
-                    $"Could not load from PostgreSQL.\n\n{ex.Message}\n\nFalling back to Excel if configured.",
-                    "Load data",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-                RefreshLogTab();
-            }
-        }
-
-        if (!string.IsNullOrWhiteSpace(_prefs.DataSourcePath) &&
-            DataSourceResolver.TryGetAnimalPopulationPaths(_prefs.DataSourcePath, out var paths))
-        {
-            LoadFromPaths(_prefs.DataSourcePath, paths);
-        }
+        await LoadFromSupabaseAsync();
     }
 
-    private void Load_Click(object sender, RoutedEventArgs e)
+    /// <summary>Loads all data tables from the Supabase REST API using the embedded publishable key. Runs HTTP calls on a background thread so the UI stays responsive.</summary>
+    private async Task LoadFromSupabaseAsync()
     {
-        var dlg = new OpenFileDialog
+        SummaryText.Text = "Connecting to Supabase…";
+        try
         {
-            Title = "Select file or folder",
-            Filter = "Excel and Zip (*.xlsx;*.zip)|*.xlsx;*.zip|All files (*.*)|*.*",
-            CheckFileExists = false,
-            ValidateNames = false
-        };
-        if (dlg.ShowDialog() != true)
-            return;
-        var path = (dlg.FileName ?? string.Empty).Trim();
-        if (path.Length == 0)
-            return;
-        TryLoadAndSaveSource(path);
-    }
+            FileLogger.LogInfo("Loading from Supabase.");
 
-    private void TryLoadAndSaveSource(string sourcePath)
-    {
-        FileLogger.LogInfo($"Load requested for source: {sourcePath}");
-        if (!DataSourceResolver.TryGetAnimalPopulationPaths(sourcePath, out var paths))
-        {
-            MessageBox.Show(
-                "The selected path does not exist or contains no animal-population*.xlsx files.",
-                "Load data",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-            FileLogger.LogWarn($"No animal-population files found for source: {sourcePath}");
+            // All blocking HTTP calls run off the UI thread.
+            // Pre-warming LoadMappings/LoadScheduleWeeks here so BindTreatmentGridsAndSchedule
+            // uses the session cache and never blocks the UI thread.
+            var (animalsTable, treatmentsTable, proceduresTable, vaccinesTable, importedAt, syncRaw) =
+                await Task.Run(() =>
+                {
+                    TreatmentConditionMap.LoadMappings();
+                    TreatmentConditionMap.LoadScheduleWeeks();
+                    var at = SupabaseDataService.LoadRowJsonTable(ShelterDataset.Animals);
+                    var tr = SupabaseDataService.LoadRowJsonTable(ShelterDataset.Treatments);
+                    var pr = SupabaseDataService.LoadRowJsonTable(ShelterDataset.Procedures);
+                    var va = SupabaseDataService.LoadRowJsonTable(ShelterDataset.Vaccines);
+                    var ia = SupabaseDataService.GetLatestImportedAtUtc(ShelterDataset.Animals);
+                    var sr = SupabaseDataService.GetAppMetadata(AppMetadataKeys.LastShelterluvSyncUtc);
+                    return (at, tr, pr, va, ia, sr);
+                });
+
+            FileLogger.LogInfo($"Loaded — animals:{animalsTable.Rows.Count} treatments:{treatmentsTable.Rows.Count} procedures:{proceduresTable.Rows.Count} vaccines:{vaccinesTable.Rows.Count}");
+
+            BindPopulationGrid(animalsTable);
+            _populationLookup = TreatmentsLoader.BuildPopulationLookup(animalsTable);
+            var populationIds = new HashSet<string>(_populationLookup.Keys, StringComparer.OrdinalIgnoreCase);
+
+            _treatmentsTable = PrepareTreatmentTableFromRaw(treatmentsTable, populationIds, "Treatments");
+            _proceduresTable = PrepareTreatmentTableFromRaw(proceduresTable, populationIds, "Procedures");
+            _vaccinesTable   = PrepareTreatmentTableFromRaw(vaccinesTable,   populationIds, "Vaccines");
+
+            if ((_treatmentsTable?.Rows.Count ?? 0) + (_proceduresTable?.Rows.Count ?? 0) + (_vaccinesTable?.Rows.Count ?? 0) == 0)
+                ClearTreatmentGridsAndSchedule(animalsTable);
+            else
+                BindTreatmentGridsAndSchedule(animalsTable);
+
             RefreshLogTab();
-            return;
+
+            _dataAsOfDate = importedAt?.ToLocalTime().Date;
+
+            if (DateTime.TryParse(syncRaw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var sync))
+                _lastShelterluvSyncUtc = sync.Kind == DateTimeKind.Utc ? sync : sync.ToUniversalTime();
+            else
+                _lastShelterluvSyncUtc = null;
+
+            var stats = AnimalStats.FromTable(animalsTable);
+            var totalTreatments = (_treatmentsTable?.Rows.Count ?? 0) + (_proceduresTable?.Rows.Count ?? 0) + (_vaccinesTable?.Rows.Count ?? 0);
+            UpdateSummaryAndStats(stats, totalTreatments, animalsTable.Rows.Count == 0, connected: true);
         }
-        LoadFromPaths(sourcePath, paths);
-        _prefs.DataSourcePath = sourcePath;
-        PreferencesStorage.Save(_prefs);
+        catch (Exception ex)
+        {
+            FileLogger.LogError($"Supabase load failed: {ex}");
+            UpdateSummaryAndStats(new AnimalStats(), 0, true, connected: false);
+            RefreshLogTab();
+        }
     }
 
-    /// <summary>Loads grids from an open PostgreSQL store.</summary>
-    private void LoadFromStore(IShelterDataStore repo)
-    {
-        repo.EnsureSchema();
-        var table = repo.LoadRowJsonTable(ShelterDataset.Animals);
-        FileLogger.LogInfo($"Population rows from database: {table.Rows.Count}");
-
-        BindPopulationGrid(table);
-
-        _populationLookup = TreatmentsLoader.BuildPopulationLookup(table);
-        var populationIds = new HashSet<string>(_populationLookup.Keys, StringComparer.OrdinalIgnoreCase);
-
-        _treatmentsTable = PrepareTreatmentTableFromRaw(repo.LoadRowJsonTable(ShelterDataset.Treatments), populationIds, "Treatments");
-        _proceduresTable = PrepareTreatmentTableFromRaw(repo.LoadRowJsonTable(ShelterDataset.Procedures), populationIds, "Procedures");
-        _vaccinesTable = PrepareTreatmentTableFromRaw(repo.LoadRowJsonTable(ShelterDataset.Vaccines), populationIds, "Vaccines");
-
-        if ((_treatmentsTable?.Rows.Count ?? 0) + (_proceduresTable?.Rows.Count ?? 0) + (_vaccinesTable?.Rows.Count ?? 0) == 0)
-            ClearTreatmentGridsAndSchedule(table);
-        else
-            BindTreatmentGridsAndSchedule(table);
-
-        RefreshLogTab();
-
-        var importedAt = repo.GetLatestImportedAtUtc(ShelterDataset.Animals);
-        _dataAsOfDate = importedAt?.ToLocalTime().Date;
-
-        var syncRaw = repo.GetAppMetadata(AppMetadataKeys.LastShelterluvSyncUtc);
-        if (DateTime.TryParse(syncRaw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var sync))
-            _lastShelterluvSyncUtc = sync.Kind == DateTimeKind.Utc ? sync : sync.ToUniversalTime();
-        else
-            _lastShelterluvSyncUtc = null;
-
-        var stats = AnimalStats.FromTable(table);
-        var totalTreatments = (_treatmentsTable?.Rows.Count ?? 0) + (_proceduresTable?.Rows.Count ?? 0) + (_vaccinesTable?.Rows.Count ?? 0);
-        UpdateSummaryAndStats(stats, totalTreatments, table.Rows.Count == 0);
-    }
 
     private static bool DataLoaderDepsPresent(string exeDir) =>
         File.Exists(Path.Combine(exeDir, "ShelterluvReportScraper.dll"))
@@ -192,7 +149,7 @@ public partial class MainWindow : Window
         return null;
     }
 
-    private void UpdateData_Click(object sender, RoutedEventArgs e)
+    private async void UpdateData_Click(object sender, RoutedEventArgs e)
     {
         var launch = FindDataLoaderLaunchInfo();
         if (launch == null)
@@ -207,13 +164,19 @@ public partial class MainWindow : Window
 
         try
         {
-            Process.Start(new ProcessStartInfo
+            using var proc = Process.Start(new ProcessStartInfo
             {
                 FileName = launch.Value.ExePath,
                 Arguments = "--exit-after-action",
                 UseShellExecute = true,
                 WorkingDirectory = launch.Value.WorkingDirectory
             });
+
+            if (proc != null)
+            {
+                await proc.WaitForExitAsync();
+                await LoadFromSupabaseAsync();
+            }
         }
         catch (Exception ex)
         {
@@ -221,50 +184,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void LoadFromPaths(string sourcePath, IReadOnlyList<string> paths)
-    {
-        FileLogger.LogInfo($"Loading population from source '{sourcePath}'. Files found: {paths.Count}");
-        foreach (var p in paths)
-            FileLogger.LogInfo($"Population file: {System.IO.Path.GetFileName(p)}");
-        if (paths.Count > 1)
-        {
-            MessageBox.Show(
-                $"Multiple animal-population*.xlsx files were found ({paths.Count}). They will be merged.",
-                "Multiple files",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-        }
-        _currentSourcePath = sourcePath;
-        _loadedAnimalPopulationPaths = paths;
-
-        var table = AnimalPopulationLoader.LoadAndMerge(sourcePath, paths);
-        FileLogger.LogInfo($"Merged population rows: {table.Rows.Count}");
-        BindPopulationGrid(table);
-
-        _populationLookup = TreatmentsLoader.BuildPopulationLookup(table);
-        var populationIds = new HashSet<string>(_populationLookup.Keys, StringComparer.OrdinalIgnoreCase);
-
-        if (DataSourceResolver.TryGetTreatmentPaths(sourcePath, out var reportPaths) && reportPaths.Count > 0)
-        {
-            FileLogger.LogInfo($"Treatment/procedure/vaccine files found: {reportPaths.Count}");
-            foreach (var p in reportPaths)
-                FileLogger.LogInfo($"Treatment candidate file: {System.IO.Path.GetFileName(p)}");
-            LoadAndBindSeparatedTreatmentTables(sourcePath, reportPaths, populationIds, table);
-        }
-        else
-        {
-            FileLogger.LogWarn("No treatment .xlsx files found for current source.");
-            ClearTreatmentGridsAndSchedule(table);
-        }
-        RefreshLogTab();
-
-        _dataAsOfDate = ParseDateFromAnimalPopulationPaths(paths);
-        _lastShelterluvSyncUtc = null;
-
-        var stats = AnimalStats.FromTable(table);
-        var totalTreatments = (_treatmentsTable?.Rows.Count ?? 0) + (_proceduresTable?.Rows.Count ?? 0) + (_vaccinesTable?.Rows.Count ?? 0);
-        UpdateSummaryAndStats(stats, totalTreatments, table.Rows.Count == 0);
-    }
 
     private void BindPopulationGrid(DataTable table)
     {
@@ -278,21 +197,6 @@ public partial class MainWindow : Window
         ClearFilterMenuItem.IsEnabled = false;
     }
 
-    private void LoadAndBindSeparatedTreatmentTables(string sourcePath, IReadOnlyList<string> reportPaths, IReadOnlySet<string> populationIds, DataTable populationTable)
-    {
-        var treatmentsPaths = reportPaths.Where(p => ClassifyTreatmentFile(p) == "Treatments").ToList();
-        var proceduresPaths = reportPaths.Where(p => ClassifyTreatmentFile(p) == "Procedures").ToList();
-        var vaccinesPaths = reportPaths.Where(p => ClassifyTreatmentFile(p) == "Vaccines").ToList();
-
-        _treatmentsTable = LoadAndPrepareSourceGroup(sourcePath, treatmentsPaths, populationIds, "Treatments");
-        _proceduresTable = LoadAndPrepareSourceGroup(sourcePath, proceduresPaths, populationIds, "Procedures");
-        _vaccinesTable = LoadAndPrepareSourceGroup(sourcePath, vaccinesPaths, populationIds, "Vaccines");
-
-        if ((_treatmentsTable?.Rows.Count ?? 0) + (_proceduresTable?.Rows.Count ?? 0) + (_vaccinesTable?.Rows.Count ?? 0) == 0)
-            ClearTreatmentGridsAndSchedule(populationTable);
-        else
-            BindTreatmentGridsAndSchedule(populationTable);
-    }
 
     private void BindTreatmentGridsAndSchedule(DataTable populationTable)
     {
@@ -344,23 +248,6 @@ public partial class MainWindow : Window
         ApplyScheduleCellStyle();
     }
 
-    private DataTable? LoadAndPrepareSourceGroup(string sourcePath, IReadOnlyList<string> paths, IReadOnlySet<string> populationIds, string groupName)
-    {
-        if (paths.Count == 0) return null;
-        var perFile = FileLogger.IsInfoOrHigher ? new List<(string Path, int Rows)>() : null;
-        var raw = AnimalPopulationLoader.LoadAndMerge(sourcePath, paths, perFile);
-        if (perFile != null)
-        {
-            foreach (var x in perFile)
-            {
-                var name = System.IO.Path.GetFileName(x.Path);
-                if (string.IsNullOrEmpty(name)) name = x.Path;
-                if (x.Rows < 0) FileLogger.LogInfo($"{groupName} file '{name}': load error.");
-                else FileLogger.LogInfo($"{groupName} file '{name}': {x.Rows} records loaded.");
-            }
-        }
-        return PrepareTreatmentTableFromRaw(raw, populationIds, groupName);
-    }
 
     private static DataTable? PrepareTreatmentTableFromRaw(DataTable raw, IReadOnlySet<string> populationIds, string groupName)
     {
@@ -410,13 +297,6 @@ public partial class MainWindow : Window
         return table;
     }
 
-    private static string ClassifyTreatmentFile(string path)
-    {
-        var name = (System.IO.Path.GetFileName(path) ?? path).ToLowerInvariant();
-        if (name.Contains("vaccine")) return "Vaccines";
-        if (name.Contains("procedure")) return "Procedures";
-        return "Treatments";
-    }
 
     private static void LogCombinedScheduleConditionCounts(DataTable combined, IReadOnlyDictionary<string, List<string>> conditionMap)
     {
@@ -453,21 +333,21 @@ public partial class MainWindow : Window
         FileLogger.LogInfo($"Combined schedule condition counts: {known}; Unmapped={unmapped}{extraText}");
     }
 
-    private void UpdateSummaryAndStats(AnimalStats stats, int totalTreatments, bool noData)
+    private void UpdateSummaryAndStats(AnimalStats stats, int totalTreatments, bool noData, bool connected = true)
     {
         if (noData)
         {
-            SummaryText.Text = "Load a data source to see summary.";
+            SummaryText.Text = connected
+                ? "Connected to Supabase — no data loaded yet. Run a Shelterluv sync in DataLoader."
+                : "Working offline — connect DataLoader to sync data.";
             StatsAvailableInShelterText.Text = "No data loaded.";
             StatsCurrentStatusText.Text = "No data loaded.";
             StatsByConditionText.Text = "No treatment data loaded.";
             return;
         }
-        var summaryParts = new List<string>
-        {
-            $"Total Animals: {stats.TotalAnimals}",
-            $"Total Treatments: {totalTreatments}"
-        };
+        var summaryParts = new List<string> { "Connected to Supabase" };
+        summaryParts.Add($"Total Animals: {stats.TotalAnimals}");
+        summaryParts.Add($"Total Treatments: {totalTreatments}");
         if (_dataAsOfDate.HasValue)
             summaryParts.Add($"Population import as of {_dataAsOfDate.Value:yyyy-MM-dd} (local)");
         if (_lastShelterluvSyncUtc.HasValue)
@@ -547,38 +427,6 @@ public partial class MainWindow : Window
         StatsByConditionText.Text = lines.Count == 0 ? "No conditions assigned." : string.Join(Environment.NewLine, lines);
     }
 
-    /// <summary>Tries to parse a date from animal-population filenames (e.g. animal-population-2024-03-15.xlsx). Returns the latest date found.</summary>
-    private static DateTime? ParseDateFromAnimalPopulationPaths(IReadOnlyList<string> paths)
-    {
-        var dateOnly = (DateTime?)null;
-        foreach (var p in paths)
-        {
-            var name = System.IO.Path.GetFileName(p);
-            if (string.IsNullOrEmpty(name)) name = p;
-            var d = ParseDateFromFilename(name);
-            if (d != null && (dateOnly == null || d > dateOnly))
-                dateOnly = d;
-        }
-        return dateOnly;
-    }
-
-    private static DateTime? ParseDateFromFilename(string filename)
-    {
-        if (string.IsNullOrEmpty(filename)) return null;
-        var m = Regex.Match(filename, @"(\d{4})-(\d{2})-(\d{2})");
-        if (m.Success && int.TryParse(m.Groups[1].Value, out var y) && int.TryParse(m.Groups[2].Value, out var mo) && int.TryParse(m.Groups[3].Value, out var day))
-        {
-            if (y >= 2000 && y <= 2100 && mo >= 1 && mo <= 12 && day >= 1 && day <= 31)
-                return new DateTime(y, mo, day);
-        }
-        m = Regex.Match(filename, @"(\d{4})(\d{2})(\d{2})");
-        if (m.Success && int.TryParse(m.Groups[1].Value, out y) && int.TryParse(m.Groups[2].Value, out mo) && int.TryParse(m.Groups[3].Value, out day))
-        {
-            if (y >= 2000 && y <= 2100 && mo >= 1 && mo <= 12 && day >= 1 && day <= 31)
-                return new DateTime(y, mo, day);
-        }
-        return null;
-    }
 
     private void Grid_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -890,31 +738,10 @@ public partial class MainWindow : Window
 
     private void Preferences_Click(object sender, RoutedEventArgs e)
     {
-        var unmapped = GetUnmappedProductNames();
-        var win = new PreferencesWindow(_prefs, unmapped) { Owner = this };
+        var win = new PreferencesWindow(_prefs) { Owner = this };
         win.ShowDialog();
     }
 
-    /// <summary>Gets distinct product/treatment names from loaded treatments data that have no condition mapping.</summary>
-    private IReadOnlyList<string> GetUnmappedProductNames()
-    {
-        var conditionMap = TreatmentConditionMap.LoadMappings();
-        var distinct = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var source in new[] { _treatmentsTable, _proceduresTable, _vaccinesTable })
-        {
-            if (source == null) continue;
-            var treatmentCol = TreatmentsLoader.GetTreatmentColumnName(source);
-            if (treatmentCol == null) continue;
-            foreach (DataRow row in source.Rows)
-            {
-                var name = (row[treatmentCol]?.ToString() ?? "").Trim();
-                if (string.IsNullOrEmpty(name)) continue;
-                if (TreatmentConditionMap.GetConditionsForTreatment(name, conditionMap).Count == 0)
-                    distinct.Add(name);
-            }
-        }
-        return distinct.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
-    }
 
     private void Exit_Click(object sender, RoutedEventArgs e)
     {

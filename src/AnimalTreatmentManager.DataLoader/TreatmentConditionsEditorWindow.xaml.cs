@@ -1,82 +1,65 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using AnimalTreatmentManager.Models;
-using AnimalTreatmentManager.Services;
+using AnimalTreatmentManager.Core;
+using AnimalTreatmentManager.Storage;
 using Microsoft.Win32;
 
-namespace AnimalTreatmentManager;
+namespace AnimalTreatmentManager.DataLoader;
 
 public partial class TreatmentConditionsEditorWindow : Window
 {
+    private readonly IShelterDataStore _store;
     private readonly ObservableCollection<TreatmentMappingItem> _items = new();
 
-    public TreatmentConditionsEditorWindow(IReadOnlyList<string>? unmappedProductNames = null)
+    private static readonly JsonSerializerOptions JsonWriteOptions = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions JsonReadOptions = new()
     {
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true
+    };
+
+    public TreatmentConditionsEditorWindow(IShelterDataStore store)
+    {
+        _store = store;
         InitializeComponent();
         MappingsGrid.DataContext = _items;
         LoadMappings();
-        AddUnmappedProducts(unmappedProductNames ?? Array.Empty<string>());
         LoadScheduleWeeks();
     }
 
     private void LoadMappings()
     {
         _items.Clear();
-        var map = TreatmentConditionMap.LoadMappings();
-        var seed = TreatmentConditionMap.LoadSeedMappings();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var map = _store.LoadTreatmentConditions();
         foreach (var kv in map.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
         {
-            seen.Add(kv.Key);
             var item = new TreatmentMappingItem { TreatmentName = kv.Key };
             item.SetConditions(kv.Value);
             _items.Add(item);
-        }
-        if (seed != null)
-        {
-            foreach (var kv in seed.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
-            {
-                if (string.IsNullOrWhiteSpace(kv.Key) || seen.Contains(kv.Key)) continue;
-                seen.Add(kv.Key);
-                var item = new TreatmentMappingItem { TreatmentName = kv.Key };
-                item.SetConditions(kv.Value);
-                _items.Add(item);
-            }
-        }
-    }
-
-    /// <summary>Adds unmapped product names from loaded data as new rows (no conditions) so the user can assign them.</summary>
-    private void AddUnmappedProducts(IReadOnlyList<string> unmappedProductNames)
-    {
-        var existing = new HashSet<string>(_items.Select(i => (i.TreatmentName ?? "").Trim()), StringComparer.OrdinalIgnoreCase);
-        foreach (var name in unmappedProductNames)
-        {
-            var trimmed = (name ?? "").Trim();
-            if (string.IsNullOrEmpty(trimmed) || existing.Contains(trimmed)) continue;
-            existing.Add(trimmed);
-            _items.Add(new TreatmentMappingItem { TreatmentName = trimmed });
         }
     }
 
     private void LoadScheduleWeeks()
     {
-        var weeks = TreatmentConditionMap.LoadScheduleWeeks();
-        SetWeeks(WeeksFleaTick, "Flea/Tick");
-        SetWeeks(WeeksHeartworm, "Heartworm");
-        SetWeeks(WeeksRabies, "Rabies");
-        SetWeeks(WeeksBordatella, "Bordetella");
-        SetWeeks(WeeksDAPP, "DAPP");
-        SetWeeks(WeeksFVRCP, "FVRCP");
+        var weeks = _store.LoadConditionScheduleWeeks();
+        SetWeeks(WeeksFleaTick, "Flea/Tick", 12);
+        SetWeeks(WeeksHeartworm, "Heartworm", 4);
+        SetWeeks(WeeksRabies, "Rabies", 52);
+        SetWeeks(WeeksBordatella, "Bordetella", 26);
+        SetWeeks(WeeksDAPP, "DAPP", 52);
+        SetWeeks(WeeksFVRCP, "FVRCP", 52);
 
-        void SetWeeks(System.Windows.Controls.TextBox box, string condition)
+        void SetWeeks(TextBox box, string condition, int defaultVal)
         {
-            box.Text = weeks.TryGetValue(condition, out var w) ? w.ToString() : "12";
+            box.Text = weeks.TryGetValue(condition, out var w) ? w.ToString() : defaultVal.ToString();
         }
     }
 
-    private static int GetWeeksFromBox(System.Windows.Controls.TextBox box, int defaultVal = 12)
+    private static int GetWeeksFromBox(TextBox box, int defaultVal = 12)
     {
         if (int.TryParse(box.Text?.Trim(), out var w) && w >= 1 && w <= 999)
             return w;
@@ -103,7 +86,7 @@ public partial class TreatmentConditionsEditorWindow : Window
             if (string.IsNullOrEmpty(name)) continue;
             map[name] = item.GetConditions();
         }
-        TreatmentConditionMap.SaveMappings(map);
+        _store.SaveTreatmentConditions(map);
 
         var weeks = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
@@ -114,7 +97,7 @@ public partial class TreatmentConditionsEditorWindow : Window
             ["DAPP"] = GetWeeksFromBox(WeeksDAPP, 52),
             ["FVRCP"] = GetWeeksFromBox(WeeksFVRCP, 52)
         };
-        TreatmentConditionMap.SaveScheduleWeeks(weeks);
+        _store.SaveConditionScheduleWeeks(weeks);
 
         DialogResult = true;
         Close();
@@ -165,9 +148,12 @@ public partial class TreatmentConditionsEditorWindow : Window
             ["Rabies"] = GetWeeksFromBox(WeeksRabies, 52),
             ["Bordetella"] = GetWeeksFromBox(WeeksBordatella, 26),
             ["DAPP"] = GetWeeksFromBox(WeeksDAPP, 52),
-            ["FVRCP"] = GetWeeksFromBox(WeeksFVRCP, 52),
-            ["Altered"] = TreatmentConditionMap.LoadScheduleWeeks().TryGetValue("Altered", out var aw) ? aw : 520
+            ["FVRCP"] = GetWeeksFromBox(WeeksFVRCP, 52)
         };
+        // Carry through the Altered schedule week from the DB (not shown in the editor UI).
+        var dbWeeks = _store.LoadConditionScheduleWeeks();
+        if (dbWeeks.TryGetValue("Altered", out var alteredWeeks))
+            weeks["Altered"] = alteredWeeks;
 
         var config = new TreatmentConditionConfig
         {
@@ -177,7 +163,7 @@ public partial class TreatmentConditionsEditorWindow : Window
 
         try
         {
-            File.WriteAllText(dlg.FileName, TreatmentConditionMap.SerializeConfigForExport(config));
+            File.WriteAllText(dlg.FileName, JsonSerializer.Serialize(config, JsonWriteOptions));
             MessageBox.Show($"Saved:\n{dlg.FileName}", "Export", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
@@ -208,7 +194,16 @@ public partial class TreatmentConditionsEditorWindow : Window
             return;
         }
 
-        var loaded = TreatmentConditionMap.DeserializeConfigFromJson(json);
+        TreatmentConditionConfig? loaded;
+        try
+        {
+            loaded = JsonSerializer.Deserialize<TreatmentConditionConfig>(json, JsonReadOptions);
+        }
+        catch
+        {
+            loaded = null;
+        }
+
         if (loaded == null)
         {
             MessageBox.Show("The file could not be read as treatment conditions JSON.", "Import", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -295,8 +290,8 @@ public partial class TreatmentConditionsEditorWindow : Window
 
         MessageBox.Show(
             mode == MessageBoxResult.Yes
-                ? "Merged imported mappings into the list. Click Save to write them to your profile."
-                : "Replaced the list from the file. Click Save to write them to your profile.",
+                ? "Merged imported mappings into the list. Click Save to write them to the database."
+                : "Replaced the list from the file. Click Save to write them to the database.",
             "Import",
             MessageBoxButton.OK,
             MessageBoxImage.Information);

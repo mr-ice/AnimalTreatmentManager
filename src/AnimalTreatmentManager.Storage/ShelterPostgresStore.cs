@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using AnimalTreatmentManager.Core;
 using Npgsql;
+using NpgsqlTypes;
 
 namespace AnimalTreatmentManager.Storage;
 
@@ -83,6 +84,24 @@ public sealed class ShelterPostgresStore : IShelterDataStore
             CREATE TABLE IF NOT EXISTS app_metadata (
               key TEXT PRIMARY KEY,
               value TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS treatment_conditions (
+              id BIGSERIAL PRIMARY KEY,
+              treatment_name TEXT NOT NULL,
+              conditions JSONB NOT NULL DEFAULT '[]',
+              updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+              CONSTRAINT uq_treatment_conditions_name UNIQUE (treatment_name)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS condition_schedule (
+              id BIGSERIAL PRIMARY KEY,
+              condition_name TEXT NOT NULL,
+              weeks_until_next INT NOT NULL DEFAULT 12,
+              updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+              CONSTRAINT uq_condition_schedule_name UNIQUE (condition_name)
             )
             """
         };
@@ -188,6 +207,14 @@ public sealed class ShelterPostgresStore : IShelterDataStore
         var utc = DateTime.UtcNow;
         var reportDate = AnimalsReportDateResolver.ResolveFromSheet(data, xlsxPath);
 
+        // Detect the Animal ID column — the Shelterluv population report uses "Animal ID"
+        // with the full formatted slug (e.g. "TXHH-A-561"), which is the profile URL segment.
+        var colNames = data.Columns.Cast<DataColumn>().Select(c => c.ColumnName).ToList();
+        var animalIdCol = colNames.FirstOrDefault(c =>
+            string.Equals(c, "Animal ID", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(c, "Animal Id", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(c, "AnimalID", StringComparison.OrdinalIgnoreCase));
+
         using var tx = _connection.BeginTransaction();
         using (var del = _connection.CreateCommand())
         {
@@ -200,15 +227,17 @@ public sealed class ShelterPostgresStore : IShelterDataStore
         {
             var hash = TreatmentRowHasher.ComputeRowHash(row);
             var json = TreatmentRowHasher.RowToJson(row);
+            var profileSlug = animalIdCol != null ? (row[animalIdCol]?.ToString()?.Trim() ?? "") : "";
             using var ins = _connection.CreateCommand();
             ins.Transaction = tx;
             ins.CommandText =
-                "INSERT INTO animals (imported_at_utc, source_file, report_date, row_hash, row_json, shelterluv_internal_id) VALUES (@i,@s,@rd,@h,@j,NULL)";
+                "INSERT INTO animals (imported_at_utc, source_file, report_date, row_hash, row_json, shelterluv_internal_id) VALUES (@i,@s,@rd,@h,@j,@p)";
             ins.Parameters.AddWithValue("i", utc);
             ins.Parameters.AddWithValue("s", label);
             ins.Parameters.AddWithValue("rd", reportDate);
             ins.Parameters.AddWithValue("h", hash);
             ins.Parameters.AddWithValue("j", json);
+            ins.Parameters.AddWithValue("p", string.IsNullOrEmpty(profileSlug) ? DBNull.Value : profileSlug);
             ins.ExecuteNonQuery();
         }
 
@@ -417,5 +446,96 @@ public sealed class ShelterPostgresStore : IShelterDataStore
         EnsureSchema();
         var doc = ShelterBackupSerializer.ReadFromFile(filePath);
         ShelterBackupSerializer.WriteToPostgres(_connection, doc);
+    }
+
+    // ── Treatment conditions ─────────────────────────────────────────────────
+
+    public Dictionary<string, List<string>> LoadTreatmentConditions()
+    {
+        var result = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = "SELECT treatment_name, conditions FROM treatment_conditions ORDER BY treatment_name";
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            var name = reader.GetString(0);
+            var condJson = reader.GetString(1);
+            var conds = JsonSerializer.Deserialize<List<string>>(condJson) ?? new List<string>();
+            result[name] = conds;
+        }
+        return result;
+    }
+
+    public Dictionary<string, int> LoadConditionScheduleWeeks()
+    {
+        var result = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = "SELECT condition_name, weeks_until_next FROM condition_schedule ORDER BY condition_name";
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+            result[reader.GetString(0)] = reader.GetInt32(1);
+        return result;
+    }
+
+    public void SaveTreatmentConditions(Dictionary<string, List<string>> conditions)
+    {
+        using var tx = _connection.BeginTransaction();
+        using (var del = _connection.CreateCommand())
+        {
+            del.Transaction = tx;
+            del.CommandText = "DELETE FROM treatment_conditions";
+            del.ExecuteNonQuery();
+        }
+        foreach (var kv in conditions)
+        {
+            using var ins = _connection.CreateCommand();
+            ins.Transaction = tx;
+            ins.CommandText =
+                "INSERT INTO treatment_conditions (treatment_name, conditions, updated_at) VALUES (@n, @c, now())";
+            ins.Parameters.AddWithValue("@n", kv.Key);
+            ins.Parameters.Add(new NpgsqlParameter("@c", NpgsqlDbType.Jsonb)
+            {
+                Value = JsonSerializer.Serialize(kv.Value)
+            });
+            ins.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
+    public void SaveConditionScheduleWeeks(Dictionary<string, int> weeks)
+    {
+        using var tx = _connection.BeginTransaction();
+        using (var del = _connection.CreateCommand())
+        {
+            del.Transaction = tx;
+            del.CommandText = "DELETE FROM condition_schedule";
+            del.ExecuteNonQuery();
+        }
+        foreach (var kv in weeks)
+        {
+            using var ins = _connection.CreateCommand();
+            ins.Transaction = tx;
+            ins.CommandText =
+                "INSERT INTO condition_schedule (condition_name, weeks_until_next, updated_at) VALUES (@n, @w, now())";
+            ins.Parameters.AddWithValue("@n", kv.Key);
+            ins.Parameters.AddWithValue("@w", kv.Value);
+            ins.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
+    public void SeedTreatmentConditionsIfEmpty(
+        Dictionary<string, List<string>> conditions,
+        Dictionary<string, int> weeks)
+    {
+        // Check both tables; seed only if both are empty.
+        using var checkCmd = _connection.CreateCommand();
+        checkCmd.CommandText =
+            "SELECT (SELECT COUNT(*) FROM treatment_conditions) + (SELECT COUNT(*) FROM condition_schedule)";
+        var total = Convert.ToInt64(checkCmd.ExecuteScalar() ?? 0L);
+        if (total > 0) return;
+
+        SaveTreatmentConditions(conditions);
+        SaveConditionScheduleWeeks(weeks);
     }
 }

@@ -1,5 +1,6 @@
 using System.Data;
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using AnimalTreatmentManager.Storage;
@@ -19,6 +20,15 @@ public partial class AnimalCardWindow : Window
     public void SetData(string animalId, DataRow? populationRow, IReadOnlyList<ConditionSummaryItem> treatmentSummary)
     {
         TitleText.Text = string.IsNullOrEmpty(animalId) ? "Animal" : $"Animal — {animalId}";
+        _shelterluvProfileId = populationRow != null
+            && populationRow.Table.Columns.Contains(ShelterluvPopulationFields.ProfileId)
+            ? (populationRow[ShelterluvPopulationFields.ProfileId]?.ToString()?.Trim() ?? "")
+            : "";
+        var hasProfile = !string.IsNullOrEmpty(_shelterluvProfileId);
+        OpenShelterluvButton.IsEnabled = hasProfile;
+        OpenShelterluvButton.ToolTip = hasProfile
+            ? null
+            : "No Shelterluv Profile ID — run a Shelterluv sync in DataLoader to populate links";
         DetailsPanel.Children.Clear();
         DetailsPanel.RowDefinitions.Clear();
         if (populationRow != null)
@@ -115,12 +125,38 @@ public partial class AnimalCardWindow : Window
         var url = "https://new.shelterluv.com/animal/" + Uri.EscapeDataString(_shelterluvProfileId);
         try
         {
-            Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
+            var browserExe = FindBrowserExe();
+            if (browserExe != null)
+                Process.Start(new ProcessStartInfo { FileName = browserExe, Arguments = url, UseShellExecute = false });
+            else
+                Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
         }
         catch (Exception ex)
         {
             MessageBox.Show($"Could not open browser:\n{ex.Message}", "Shelterluv", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    private static string? FindBrowserExe()
+    {
+        var chromePaths = new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Google\Chrome\Application\chrome.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Google\Chrome\Application\chrome.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Google\Chrome\Application\chrome.exe"),
+        };
+        foreach (var p in chromePaths)
+            if (File.Exists(p)) return p;
+
+        var edgePaths = new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Microsoft\Edge\Application\msedge.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Microsoft\Edge\Application\msedge.exe"),
+        };
+        foreach (var p in edgePaths)
+            if (File.Exists(p)) return p;
+
+        return null;
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

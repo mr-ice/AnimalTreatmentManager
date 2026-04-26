@@ -22,4 +22,13 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- Copy test fixtures (snapshot of distinct products + the treatment classification config)
+       beside the test binary so ProductCoverageAuditTests can find them at runtime. -->
+  <ItemGroup>
+    <None Include="TestData\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\data\treatment-conditions-export.json"
+          Link="treatment-conditions-export.json"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

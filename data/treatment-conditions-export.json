@@ -7,17 +7,83 @@
       "Flea/Tick",
       "Heartworm"
     ],
+    "Albon": [
+      "Ignore"
+    ],
+    "Amoxicillin": [
+      "Ignore"
+    ],
+    "Amputation": [
+      "Ignore"
+    ],
+    "Animax": [
+      "Ignore"
+    ],
+    "Azithromycin": [
+      "Ignore"
+    ],
+    "Bacitracin": [
+      "Ignore"
+    ],
+    "Benadryl": [
+      "Ignore"
+    ],
     "bordatella": [
       "Bordetella"
     ],
     "bordetella": [
       "Bordetella"
     ],
+    "Bravecto": [
+      "Flea/Tick"
+    ],
+    "Buprenorphine": [
+      "Ignore"
+    ],
     "Capstar": [
       "Flea/Tick"
     ],
+    "Carprofen": [
+      "Ignore"
+    ],
     "castrat": [
       "Altered"
+    ],
+    "Cephalexin": [
+      "Ignore"
+    ],
+    "Cerenia": [
+      "Ignore"
+    ],
+    "Clavacillin": [
+      "Ignore"
+    ],
+    "Clavamox": [
+      "Ignore"
+    ],
+    "Clavulanate": [
+      "Ignore"
+    ],
+    "Clinacin": [
+      "Ignore"
+    ],
+    "Clindamycin": [
+      "Ignore"
+    ],
+    "Convenia": [
+      "Ignore"
+    ],
+    "Conzol": [
+      "Ignore"
+    ],
+    "Cough tablets": [
+      "Ignore"
+    ],
+    "Cyanocobalamin": [
+      "Ignore"
+    ],
+    "Cyclosporine": [
+      "Ignore"
     ],
     "DAPP": [
       "DAPP"
@@ -25,14 +91,35 @@
     "DHPP": [
       "DAPP"
     ],
-    "Fel-O-Guard Plus 3\u002BLv-K": [
+    "Diphenhydramine": [
+      "Ignore"
+    ],
+    "Doxycycline": [
+      "Ignore"
+    ],
+    "EasOtic": [
+      "Ignore"
+    ],
+    "Enucleation": [
+      "Ignore"
+    ],
+    "Erythromycin": [
+      "Ignore"
+    ],
+    "Exploratory Surgery": [
+      "Ignore"
+    ],
+    "Famciclovir": [
+      "Ignore"
+    ],
+    "Fel-O-Guard Plus 3+Lv-K": [
       "FVRCP"
     ],
     "Feline PP-2": [
       "Heartworm"
     ],
     "Fenbendazole": [
-      "Heartworm"
+      "Ignore"
     ],
     "Fipronil": [
       "Flea/Tick"
@@ -43,24 +130,83 @@
     "Flea*tick": [
       "Flea/Tick"
     ],
+    "Fluoxetine": [
+      "Ignore"
+    ],
+    "Fluralaner": [
+      "Flea/Tick"
+    ],
+    "Folic Acid": [
+      "Ignore"
+    ],
+    "Force feed": [
+      "Ignore"
+    ],
     "FVRCP": [
       "FVRCP"
+    ],
+    "Gabapentin": [
+      "Ignore"
+    ],
+    "Guaifenesin": [
+      "Ignore"
     ],
     "Heartworm Prevention": [
       "Heartworm"
     ],
+    "Hydrocortisone": [
+      "Ignore"
+    ],
     "Imidacloprid": [
       "Flea/Tick"
+    ],
+    "IMRAB": [
+      "Rabies"
+    ],
+    "Itraconazole": [
+      "Ignore"
+    ],
+    "Itrafungol": [
+      "Ignore"
     ],
     "Ivermectin": [
       "Heartworm"
     ],
-    "Merial": [
-      "Flea/Tick",
-      "Heartworm"
+    "Maropitant": [
+      "Ignore"
+    ],
+    "Meloxicam": [
+      "Ignore"
+    ],
+    "Meloxidyl": [
+      "Ignore"
+    ],
+    "Metacam": [
+      "Ignore"
+    ],
+    "Metronidazole": [
+      "Ignore"
+    ],
+    "Miconazole": [
+      "Ignore"
     ],
     "Milbemycin": [
       "Heartworm"
+    ],
+    "MiraLAX": [
+      "Ignore"
+    ],
+    "Mirataz": [
+      "Ignore"
+    ],
+    "Mirtazapine": [
+      "Ignore"
+    ],
+    "Nebulizer": [
+      "Ignore"
+    ],
+    "Neo-Poly-Bac": [
+      "Ignore"
     ],
     "neuter": [
       "Altered"
@@ -68,17 +214,59 @@
     "Nitenpyram": [
       "Flea/Tick"
     ],
+    "Nystatin": [
+      "Ignore"
+    ],
+    "Ofloxacin": [
+      "Ignore"
+    ],
+    "Onsior": [
+      "Ignore"
+    ],
+    "Optimmune": [
+      "Ignore"
+    ],
     "ovariohysterectomy": [
       "Altered"
     ],
+    "Phenobarbital": [
+      "Ignore"
+    ],
+    "Polyethylene glycol": [
+      "Ignore"
+    ],
+    "Ponazuril": [
+      "Ignore"
+    ],
+    "Praziquantel": [
+      "Ignore"
+    ],
+    "Prednisone": [
+      "Ignore"
+    ],
+    "PUREVAX": [
+      "FVRCP"
+    ],
     "Pyrantel": [
-      "Heartworm"
+      "Ignore"
     ],
     "Rabies": [
       "Rabies"
     ],
     "Rabvac": [
       "Rabies"
+    ],
+    "RECOMBITEK C4": [
+      "DAPP"
+    ],
+    "RECOMBITEK KC2": [
+      "Bordetella"
+    ],
+    "Rimadyl": [
+      "Ignore"
+    ],
+    "Robenacoxib": [
+      "Ignore"
     ],
     "Selamectin": [
       "Flea/Tick",
@@ -90,6 +278,21 @@
     ],
     "spay": [
       "Altered"
+    ],
+    "Sucralfate": [
+      "Ignore"
+    ],
+    "Sulfadimethoxine": [
+      "Ignore"
+    ],
+    "Trazodone": [
+      "Ignore"
+    ],
+    "Tums": [
+      "Ignore"
+    ],
+    "Vitamin B12": [
+      "Ignore"
     ]
   },
   "ConditionWeeksUntilNext": {

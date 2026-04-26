@@ -20,6 +20,22 @@ dotnet restore
 dotnet build
 ```
 
+## Setup (macOS / Linux)
+
+The two WPF apps (`AnimalTreatmentManager` and `AnimalTreatmentManager.DataLoader`)
+are Windows-only. The shared libraries and the cross-platform tools build and
+run anywhere .NET 10 is available.
+
+```bash
+dotnet restore src/AnimalTreatmentManager.Core src/AnimalTreatmentManager.Storage
+dotnet build   tools/AnimalTreatmentManagerBackup
+```
+
+`tools/AnimalTreatmentManagerBackup` (binary name: `atmbackup`) provides
+`backup`, `restore`, `list`, `info`, and `verify` against the live PostgreSQL
+database, using the same `.atmbackup.json` format the Windows DataLoader writes.
+See [tools/AnimalTreatmentManagerBackup/README.md](tools/AnimalTreatmentManagerBackup/README.md).
+
 ## Run
 
 ```powershell

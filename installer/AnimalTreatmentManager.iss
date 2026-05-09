@@ -4,7 +4,7 @@
 ; 2) Compile this script: right-click in Explorer → Compile, or run ISCC.exe on this file
 
 #define MyAppName "Animal Treatment Manager"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.2.1"
 #define MyAppPublisher "Texas Humane Heroes"
 #define MyAppExeName "AnimalTreatmentManager.exe"
 ; Must match dotnet publish output folder (see README)
@@ -45,6 +45,7 @@ Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 Name: "{group}\Data Loader Tool"; Filename: "{app}\AnimalTreatmentManager.DataLoader.exe"
+Name: "{group}\Needs Altered Report"; Filename: "{app}\NeedsAlteredReportTool.exe"
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent

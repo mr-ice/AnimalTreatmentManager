@@ -4,13 +4,30 @@
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
-$Project = Join-Path $Root "src\AnimalTreatmentManager\AnimalTreatmentManager.csproj"
-$PublishDir = Join-Path $Root "src\AnimalTreatmentManager\bin\Release\net10.0-windows\win-x64\publish"
+$StagingDir = Join-Path $Root "dist-installer"
 $Iss = Join-Path $PSScriptRoot "AnimalTreatmentManager.iss"
 
-Write-Host "Publishing (self-contained, win-x64)..."
-dotnet publish $Project -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o $PublishDir
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# Clear staging directory to prevent ghost files
+if (Test-Path $StagingDir) {
+    Remove-Item $StagingDir -Recurse -Force
+}
+New-Item $StagingDir -ItemType Directory | Out-Null
+
+Write-Host "Publishing apps (self-contained, win-x64)..."
+
+# Publish main app and tools to staging directory
+$projects = @(
+    "src\AnimalTreatmentManager\AnimalTreatmentManager.csproj",
+    "src\AnimalTreatmentManager.DataLoader\AnimalTreatmentManager.DataLoader.csproj",
+    "tools\NeedsAlteredReportTool\NeedsAlteredReportTool.csproj"
+)
+
+foreach ($proj in $projects) {
+    $projectPath = Join-Path $Root $proj
+    Write-Host "  Publishing $proj..."
+    dotnet publish $projectPath -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o $StagingDir
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
 
 $iscc = @(
     "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",

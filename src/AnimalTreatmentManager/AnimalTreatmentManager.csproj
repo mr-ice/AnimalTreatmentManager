@@ -8,6 +8,7 @@
     <UseWPF>true</UseWPF>
     <!-- Avoid refint folder so we don't hit "Access denied" when something locks obj\...\refint\*.dll -->
     <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <Version>1.2.1</Version>
   </PropertyGroup>
 
   <ItemGroup>

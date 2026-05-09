@@ -22,6 +22,12 @@
                 <Separator/>
                 <MenuItem Header="Exit" Click="Exit_Click"/>
             </MenuItem>
+            <MenuItem Header="Reports">
+                <MenuItem Header="Needs Altered Report…" Click="GenerateNeedsAlteredReport_Click"/>
+            </MenuItem>
+            <MenuItem Header="Help">
+                <MenuItem Header="About" Click="About_Click"/>
+            </MenuItem>
         </Menu>
         <Border Grid.Row="1" Background="#E8EEF4" Padding="12,10" Margin="6,0" BorderBrush="#B0C4DE" BorderThickness="0,0,0,1">
             <TextBlock x:Name="SummaryText" Text="Load a data source to see summary." 

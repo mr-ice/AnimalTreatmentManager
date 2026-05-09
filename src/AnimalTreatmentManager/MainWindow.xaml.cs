@@ -11,6 +11,7 @@ using System.Windows.Media;
 using AnimalTreatmentManager.Models;
 using AnimalTreatmentManager.Services;
 using AnimalTreatmentManager.Storage;
+using ClosedXML.Excel;
 
 namespace AnimalTreatmentManager;
 
@@ -774,6 +775,201 @@ public partial class MainWindow : Window
         {
             LogTextBox.Text = "Failed to read log file: " + ex.Message;
         }
+    }
+
+    private async void GenerateNeedsAlteredReport_Click(object sender, RoutedEventArgs e)
+    {
+        SummaryText.Text = "Generating Needs Altered Report…";
+        try
+        {
+            var animals = await Task.Run(() => QueryAnimalsNeedingAlterationAsync());
+            SummaryText.Text = $"Found {animals.Count} animals needing alteration. Prompting for save location…";
+
+            var outputPath = PromptForSaveLocation();
+            if (string.IsNullOrEmpty(outputPath))
+            {
+                SummaryText.Text = "Report generation cancelled.";
+                return;
+            }
+
+            GenerateExcelReport(animals, outputPath);
+            SummaryText.Text = $"Report saved to: {outputPath}";
+        }
+        catch (Exception ex)
+        {
+            SummaryText.Text = $"Error generating report: {ex.Message}";
+            FileLogger.LogError($"Error generating needs altered report: {ex}");
+        }
+    }
+
+    private void About_Click(object sender, RoutedEventArgs e)
+    {
+        var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "Unknown";
+        var aboutText = "Animal Treatment Manager\n" +
+                        $"Version {version}\n\n" +
+                        "Texas Humane Heroes\n\n" +
+                        "Manage animal treatments, procedures, and vaccines\n" +
+                        "sourced from Shelterluv and stored in Supabase.";
+        MessageBox.Show(aboutText, "About Animal Treatment Manager", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private static List<AnimalRecord> QueryAnimalsNeedingAlterationAsync()
+    {
+        var animals = new List<AnimalRecord>();
+        using var httpClient = new System.Net.Http.HttpClient();
+        httpClient.DefaultRequestHeaders.Add("Authorization", $"Bearer {SupabaseConfig.PublishableKey}");
+        httpClient.DefaultRequestHeaders.Add("apikey", SupabaseConfig.PublishableKey);
+
+        try
+        {
+            var url = $"{SupabaseConfig.RestBase}/animals?select=row_json&order=id.desc&limit=500";
+            var response = httpClient.GetAsync(url).Result;
+
+            if (!response.IsSuccessStatusCode)
+            {
+                FileLogger.LogError($"API error: {response.StatusCode}");
+                return animals;
+            }
+
+            var content = response.Content.ReadAsStringAsync().Result;
+            using var doc = System.Text.Json.JsonDocument.Parse(content);
+            var items = doc.RootElement;
+
+            if (items.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var item in items.EnumerateArray())
+                {
+                    if (item.TryGetProperty("row_json", out var jsonProp) && jsonProp.ValueKind == System.Text.Json.JsonValueKind.String)
+                    {
+                        var jsonStr = jsonProp.GetString();
+                        if (string.IsNullOrEmpty(jsonStr))
+                            continue;
+
+                        try
+                        {
+                            using var animalDoc = System.Text.Json.JsonDocument.Parse(jsonStr);
+                            var root = animalDoc.RootElement;
+
+                            var alteredInCare = GetJsonString(root, "Altered In Care").ToLowerInvariant().Trim();
+                            var alteredBeforeArrival = GetJsonString(root, "Altered Before Arrival").ToLowerInvariant().Trim();
+
+                            if (alteredInCare == "yes" || alteredBeforeArrival == "yes")
+                                continue;
+
+                            var record = new AnimalRecord
+                            {
+                                AnimalId = GetJsonString(root, "Animal ID"),
+                                Name = GetJsonString(root, "Name"),
+                                Sex = GetJsonString(root, "Sex"),
+                                Species = GetJsonString(root, "Species"),
+                                Color = GetJsonString(root, "Primary Color"),
+                                Weight = GetJsonString(root, "Current Weight"),
+                                Age = GetJsonString(root, "Age (Y/M/D)"),
+                            };
+
+                            if (!string.IsNullOrEmpty(record.AnimalId))
+                                animals.Add(record);
+                        }
+                        catch (System.Text.Json.JsonException)
+                        {
+                            // Skip malformed JSON
+                        }
+                    }
+                }
+            }
+        }
+        catch (System.Net.Http.HttpRequestException ex)
+        {
+            FileLogger.LogError($"Error querying API: {ex.Message}");
+        }
+
+        return animals;
+    }
+
+    private static string GetJsonString(System.Text.Json.JsonElement root, string propertyName)
+    {
+        if (root.TryGetProperty(propertyName, out var element) && element.ValueKind == System.Text.Json.JsonValueKind.String)
+            return element.GetString() ?? "";
+        return "";
+    }
+
+    private static string PromptForSaveLocation()
+    {
+        var defaultFilename = $"{DateTime.Now:yyyy-MM-dd} Needs Altered.xlsx";
+        var defaultPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), defaultFilename);
+        var initialDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).Replace("'", "''");
+
+        try
+        {
+            var process = new Process
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = "pwsh",
+                    Arguments = $"-NoProfile -Command \"[System.Reflection.Assembly]::LoadWithPartialName('System.windows.forms') | Out-Null; $d = New-Object System.Windows.Forms.SaveFileDialog; $d.Title = 'Save Needs Altered Report'; $d.Filter = 'Excel Files (*.xlsx)|*.xlsx|All Files (*.*)|*.*'; $d.FileName = '{defaultFilename}'; $d.InitialDirectory = '{initialDir}'; if ($d.ShowDialog() -eq 'OK') {{ $d.FileName }} else {{ 'CANCELLED' }}\"",
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    CreateNoWindow = true
+                }
+            };
+
+            process.Start();
+            var output = process.StandardOutput.ReadToEnd().Trim();
+            process.WaitForExit();
+
+            return output == "CANCELLED" || string.IsNullOrEmpty(output) ? "" : output;
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
+    private static void GenerateExcelReport(List<AnimalRecord> animals, string outputPath)
+    {
+        var folder = Path.GetDirectoryName(outputPath);
+        if (!string.IsNullOrEmpty(folder))
+            Directory.CreateDirectory(folder);
+
+        using var workbook = new ClosedXML.Excel.XLWorkbook();
+        var worksheet = workbook.Worksheets.Add("Needs Altered");
+
+        var headers = new[] { "Animal ID", "Animal Name", "Sex", "Species", "Color", "Weight", "Age" };
+        for (var i = 0; i < headers.Length; i++)
+        {
+            var cell = worksheet.Cell(1, i + 1);
+            cell.Value = headers[i];
+            cell.Style.Font.Bold = true;
+        }
+
+        worksheet.SheetView.FreezeRows(1);
+
+        for (var i = 0; i < animals.Count; i++)
+        {
+            var animal = animals[i];
+            var row = i + 2;
+            worksheet.Cell(row, 1).Value = animal.AnimalId;
+            worksheet.Cell(row, 2).Value = animal.Name;
+            worksheet.Cell(row, 3).Value = animal.Sex;
+            worksheet.Cell(row, 4).Value = animal.Species;
+            worksheet.Cell(row, 5).Value = animal.Color;
+            worksheet.Cell(row, 6).Value = animal.Weight;
+            worksheet.Cell(row, 7).Value = animal.Age;
+        }
+
+        worksheet.Columns().AdjustToContents();
+        workbook.SaveAs(outputPath);
+    }
+
+    private class AnimalRecord
+    {
+        public string AnimalId { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Sex { get; set; } = "";
+        public string Species { get; set; } = "";
+        public string Color { get; set; } = "";
+        public string Weight { get; set; } = "";
+        public string Age { get; set; } = "";
     }
 
     private static void LogTreatmentSchemaDiagnostics(DataTable treatmentsRaw, string sourceLabel = "Merged")
